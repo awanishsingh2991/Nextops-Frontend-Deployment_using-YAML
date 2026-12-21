@@ -1,0 +1,144 @@
+pool: New Self Hosted Agent
+
+stages : 
+ # ==========================================
+  # STAGE 1: CI - Create infrastructure
+  # ==========================================
+  - stage: terraform
+    displayName: terraform commands
+    jobs:
+      - job : terraform
+        steps:
+          
+          - task: TerraformTask@5
+            displayName: terraform init
+            inputs:
+              provider: 'azurerm'
+              command: 'init'
+              workingDirectory: '$(System.DefaultWorkingDirectory)\environment\Nextops_Dev'
+              backendServiceArm: 'Awaniahcom'
+              backendAzureRmResourceGroupName: 'rg-test1'
+              backendAzureRmStorageAccountName: 'rgtest122'
+              backendAzureRmContainerName: 'new-cont'
+              backendAzureRmKey: 'cont.tfstate'
+          
+          - task: TerraformTask@5
+            displayName: terraform validate
+            inputs:
+              provider: 'azurerm'
+              command: 'validate'
+
+          - task: TerraformTask@5
+            displayName: terraform plan
+            inputs:
+              provider: 'azurerm'
+              command: 'plan'
+              workingDirectory: '$(System.DefaultWorkingDirectory)\environment\Nextops_Dev'
+              environmentServiceNameAzureRM: 'Awaniahcom'
+          
+          - task: TerraformTask@5
+            displayName: terraform show
+            inputs:
+              provider: 'azurerm'
+              command: 'show'
+              workingDirectory: '$(System.DefaultWorkingDirectory)\environment\Nextops_Dev'
+              outputTo: 'console'
+              outputFormat: 'default'
+              environmentServiceNameAzureRM: 'Awaniahcom'
+          - task: TerraformTask@5
+            displayName: terraform apply
+            inputs:
+              provider: 'azurerm'
+              command: 'apply'
+              workingDirectory: '$(System.DefaultWorkingDirectory)\environment\Nextops_Dev'
+              outputTo: 'console'
+              customCommand: '-auto-approve'
+              environmentServiceNameAzureRM: 'Awaniahcom'
+          - task: SSH@0
+            inputs:
+              sshEndpoint: 'nextop-dev-2012'
+              runOptions: 'inline'
+              inline: |
+                sudo apt-get update
+                sudo apt-get install -y nginx
+                sudo chown -R username1:username1 /var/www/html
+              readyTimeout: '20000'
+          
+
+  - stage: builtstage
+ # ==========================================
+  # STAGE 2: CI - Build & Publish React App
+  # ==========================================  
+    displayName: builtstage
+    jobs:
+      - job: BuildReactApp 
+        displayName: Install Node
+        steps:
+        - task: NodeTool@0
+          displayName: Install Node 20
+          inputs:
+            versionSpec: '20.x'
+
+        - task: Npm@1
+          displayName: npm install
+          inputs:
+            command: 'install'
+            workingDir: '$(Build.SourcesDirectory)/nextops-dashboard_code'
+        
+        - task: Npm@1
+          displayName: npm run build
+          inputs:
+            command: 'custom'
+            workingDir: '$(Build.SourcesDirectory)/nextops-dashboard_code'
+            customCommand: 'run build'
+
+        - task: PublishBuildArtifacts@1
+          displayName: publish Artifacts
+          inputs:
+            PathtoPublish: '$(Build.SourcesDirectory)/nextops-dashboard_code/dist'
+            ArtifactName: 'nextops-dashboard_code_dist'
+            publishLocation: 'Container'
+
+  - stage: deploystage
+# ==========================================
+# STAGE 3 : CD - Deploy Stage
+# ==========================================
+    displayName: Deploy Stage
+    dependsOn: builtstage
+    jobs: 
+    - deployment: DeployDev
+      displayName: deploy Web App
+      environment: Dev
+      strategy:
+        runOnce:
+          deploy:
+            steps:
+            - task: DownloadPipelineArtifact@2
+              inputs:
+                buildType: 'current'
+                targetPath: '$(Pipeline.Workspace)\nextops-dashboard_code\dist'
+            
+            - task: CopyFilesOverSSH@0
+              inputs:
+                sshEndpoint: 'nextop-dev-2012'
+                sourceFolder: '$(Pipeline.Workspace)\nextops-dashboard_code\dist'
+                contents: '**'
+                targetFolder: '/var/www/html'
+                readyTimeout: '20000'
+                cleanTargetFolder: true
+           
+         
+
+        
+
+
+
+        
+          
+
+
+
+
+          
+
+          
