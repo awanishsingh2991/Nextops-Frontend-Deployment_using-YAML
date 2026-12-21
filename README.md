@@ -2,6 +2,16 @@
 
 End-to-end Infrastructure as Code (Terraform) and CI/CD deployment pipeline (Azure Pipelines YAML) for the **NextOps Industrial Dashboard** React/Vite frontend on Microsoft Azure.
 
+## Project Summary
+
+I built a CI/CD pipeline in Azure DevOps using YAML to deploy a React application on an Azure Linux VM. I used a self-hosted Windows agent, and the pipeline has three stages.
+
+In the first stage, Terraform creates the infrastructure, with the state file stored in Azure Storage. Then an SSH task installs Nginx on the VM.
+
+In the second stage, I install Node.js, run npm install and npm run build, and publish the dist folder as a pipeline artifact.
+
+In the third stage, I download the artifact and copy it to `/var/www/html` over SSH. Nginx serves the application.
+
 ## Overview
 
 This repository combines three components to provision Azure infrastructure, build the frontend application, and deploy it to an Azure Ubuntu VM running Nginx:
@@ -140,3 +150,11 @@ docker run -p 80:80 nextops-dashboard
 The multi-stage `Dockerfile` compiles the app using `node:20-alpine` and serves the static bundle through `nginx:alpine` using `nginx.conf` for SPA routing.
 
 For manual VM deployment instructions without a pipeline, see [nextops-dashboard_code/README.md](nextops-dashboard_code/README.md).
+
+---
+
+## Challenges & Resolutions
+
+First, the SSH connection was timing out. I found that the NSG rule allowed only a placeholder IP, so I updated it with my public IP through Terraform.
+
+Second, the website showed 403 Forbidden. I checked the Nginx error log and found that the files were inside an extra subfolder, so `index.html` was not in the web root. I moved the files and corrected the source path.
