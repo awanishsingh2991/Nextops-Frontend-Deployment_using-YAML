@@ -38,6 +38,6 @@ virtual_machines = {
     image_sku            = "server"
     admin_username       = "azureuser11"
     admin_password       = "Awanish12345"
-    ssh_allowed_cidr     = "49.47.133.19/32"
+    ssh_allowed_cidr     = x.x.x.x/32"
   }
 }
